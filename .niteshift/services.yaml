@@ -1,0 +1,7 @@
+services:
+  # Renders README.md the way the GitHub profile page shows it, re-reading the
+  # file on every request and reloading the browser when it changes.
+  # Add ?theme=light to switch from the default dark theme.
+  - name: readme
+    command: node .niteshift/files/readme-preview.mjs
+    port: 3000

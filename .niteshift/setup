@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Installs the README preview renderer's dependencies outside the repo so the
+# working tree stays clean. The repo itself has no build or dependencies: it is
+# a GitHub profile README plus a snake-animation workflow that runs on GitHub.
+set -euo pipefail
+
+DEPS_DIR=/opt/readme-preview
+MARKED_VERSION=18.4.0
+GH_CSS_VERSION=5.9.0
+
+installed_version() {
+  node -p "require('$DEPS_DIR/node_modules/$1/package.json').version" 2>/dev/null || true
+}
+
+if [[ "$(installed_version marked)" != "$MARKED_VERSION" || "$(installed_version github-markdown-css)" != "$GH_CSS_VERSION" ]]; then
+  mkdir -p "$DEPS_DIR"
+  cd "$DEPS_DIR"
+  [[ -f package.json ]] || echo '{"name":"readme-preview","private":true}' > package.json
+  npm install --no-audit --no-fund --silent \
+    "marked@$MARKED_VERSION" "github-markdown-css@$GH_CSS_VERSION"
+fi
+
+echo "README preview dependencies ready in $DEPS_DIR"
