@@ -20,4 +20,11 @@ if [[ "$(installed_version marked)" != "$MARKED_VERSION" || "$(installed_version
     "marked@$MARKED_VERSION" "github-markdown-css@$GH_CSS_VERSION"
 fi
 
+# Python tools for scripts/build_assets.py, which regenerates assets/*.svg:
+#   /opt/readme-preview/venv/bin/python scripts/build_assets.py
+if ! "$DEPS_DIR/venv/bin/python" -c 'import fontTools, brotli' 2>/dev/null; then
+  python3 -m venv "$DEPS_DIR/venv"
+  "$DEPS_DIR/venv/bin/pip" install --quiet --disable-pip-version-check fonttools==4.69.1 brotli
+fi
+
 echo "README preview dependencies ready in $DEPS_DIR"

@@ -2,10 +2,13 @@
 // Dependencies are installed by .niteshift/setup into /opt/readme-preview.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { extname, resolve, sep } from "node:path";
 
 const DEPS = process.env.README_PREVIEW_DEPS || "/opt/readme-preview/node_modules";
-const README = resolve(process.cwd(), "README.md");
+const ROOT = process.cwd();
+const README = resolve(ROOT, "README.md");
+// Files the README references by relative path (assets/*.svg and friends).
+const TYPES = { ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 const PORT = Number(process.env.PORT || 3000);
 
 const { marked } = await import(`${DEPS}/marked/lib/marked.esm.js`);
@@ -25,8 +28,8 @@ const page = (body, theme, mtime) => `<!doctype html>
 <title>README preview — yethikrishna</title>
 <style>${css[theme]}
 body { margin: 0; background: ${bg[theme]}; }
-.markdown-body { box-sizing: border-box; max-width: 1012px; margin: 0 auto; padding: 32px 24px; }
-.bar { max-width: 1012px; margin: 0 auto; padding: 8px 24px 0; font: 12px ui-monospace, monospace; color: #8b949e; }
+.markdown-body { box-sizing: border-box; max-width: 894px; margin: 0 auto; padding: 24px; }
+.bar { max-width: 894px; margin: 0 auto; padding: 8px 24px 0; font: 12px ui-monospace, monospace; color: #8b949e; }
 .bar a { color: #58a6ff; }
 </style>
 </head>
@@ -49,14 +52,26 @@ setInterval(async () => {
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   try {
-    const mtime = String((await stat(README)).mtimeMs);
+    const assets = await stat(resolve(ROOT, "assets")).then((s) => s.mtimeMs, () => 0);
+    const mtime = `${(await stat(README)).mtimeMs}-${assets}`;
     if (url.pathname === "/__mtime") {
       res.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
       return res.end(mtime);
     }
     if (url.pathname !== "/") {
-      res.writeHead(404, { "content-type": "text/plain" });
-      return res.end("not found");
+      const file = resolve(ROOT, "." + decodeURIComponent(url.pathname));
+      const type = TYPES[extname(file).toLowerCase()];
+      if (!type || !file.startsWith(ROOT + sep)) {
+        res.writeHead(404, { "content-type": "text/plain" });
+        return res.end("not found");
+      }
+      const data = await readFile(file).catch(() => null);
+      if (!data) {
+        res.writeHead(404, { "content-type": "text/plain" });
+        return res.end("not found");
+      }
+      res.writeHead(200, { "content-type": type, "cache-control": "no-store" });
+      return res.end(data);
     }
     const theme = url.searchParams.get("theme") === "light" ? "light" : "dark";
     const html = marked.parse(await readFile(README, "utf8"));
